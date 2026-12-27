@@ -1,6 +1,6 @@
 # BlackBerry Box
 
-Bảng điều khiển cảm ứng để bàn (Control Deck + Giám sát PC) chạy qua Wi-Fi LAN nội bộ, thiết kế riêng cho **BlackBerry Leap (BB10 10.3.3 / Via Browser Android 4.3 WebKit)** kết nối tới laptop **ASUS ROG Strix G15 G513IE (AMD Ryzen 7 4800H / NVIDIA RTX 3050 Ti / Windows 11)**.
+Bảng điều khiển cảm ứng để bàn (Control Deck + Giám sát PC) chạy qua Wi-Fi LAN nội bộ, thiết kế riêng cho **BlackBerry Leap (BB10 / Via Browser)** kết nối tới laptop **Windows**.
 
 ## Cấu trúc thư mục thực tế
 
@@ -56,7 +56,7 @@ Blackberry Box/
   cd "D:\TheGioiLapTrinh\Blackberry Box"
   .\.venv\Scripts\python.exe server.py
   ```
-- Mở `http://<IPv4-laptop>:5000` trên BlackBerry Leap (LAN hiện tại: `http://192.168.1.68:5000`).
+- Mở `http://<IPv4-laptop>:5000` trên BlackBerry Leap.
 
 ## Bảng cấu hình tùy chỉnh
 
