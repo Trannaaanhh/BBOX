@@ -1,0 +1,77 @@
+{
+  "host": "0.0.0.0",
+  "port": 5000,
+  "poll_interval_sec": 2.5,
+  "idle_timeout_sec": 15,
+  "enable_gpu_poll": false,
+  "game_mode_default": false,
+  "pin": "",
+  "actions": [
+    {
+      "id": "play_pause",
+      "label": "Play/Pause",
+      "type": "media_key",
+      "key": "playpause",
+      "safe_in_game": true
+    },
+    {
+      "id": "ghelper_mode",
+      "label": "G-Helper Mode",
+      "type": "hotkey",
+      "keys": ["ctrl", "shift", "alt", "f5"],
+      "cycle_modes": ["Silent", "Balanced", "Turbo"],
+      "safe_in_game": true,
+      "note": "Map to hop Ctrl+Shift+Alt+F5 trong muc Extra cua G-Helper (co the doi keys tai day vi pyautogui khong gui truc tiep phim Fn)."
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "type": "media_key",
+      "key": "volumemute",
+      "safe_in_game": true
+    },
+    {
+      "id": "vol_up",
+      "label": "Vol+",
+      "type": "media_key",
+      "key": "volumeup",
+      "safe_in_game": true
+    },
+    {
+      "id": "vol_down",
+      "label": "Vol-",
+      "type": "media_key",
+      "key": "volumedown",
+      "safe_in_game": true
+    },
+    {
+      "id": "lock",
+      "label": "Lock",
+      "type": "system",
+      "command": "lock",
+      "safe_in_game": false
+    },
+    {
+      "id": "task_manager",
+      "label": "Task Manager",
+      "type": "hotkey",
+      "keys": ["ctrl", "shift", "esc"],
+      "safe_in_game": false
+    },
+    {
+      "id": "alt_tab",
+      "label": "Alt+Tab",
+      "type": "hotkey",
+      "keys": ["alt", "tab"],
+      "lockable": true,
+      "safe_in_game": false
+    },
+    {
+      "id": "win_shift_s",
+      "label": "Win+Shift+S",
+      "type": "hotkey",
+      "keys": ["win", "shift", "s"],
+      "safe_in_game": false
+    }
+  ]
+}
