@@ -2,6 +2,14 @@
 
 > Lưu ý: Thư mục dự án không có `.git` repository; các mục dưới đây được tổng hợp trung thực từ trạng thái mã nguồn, cấu trúc file và bản backup (`static/deck_backup.gif`, `core/monitor.py`, tài liệu `docs/`) đang có trên đĩa.
 
+## v3.1 — Tối ưu hệ thống & zero-subprocess telemetry
+- **Mạng & Server (`server.py`):** Bật **`HTTP/1.1` Keep-Alive** + **`TCP_NODELAY`** (`disable_nagle_algorithm = True`) qua `_FastRequestHandler` để tái sử dụng kết nối TCP trên Wi-Fi LAN; thêm route **`GET /favicon.ico`** (trả `blackberry_white.ico` kèm cache `immutable`, hết lỗi `404`).
+- **Telemetry 0 subprocess (`core/stats.py`, `requirements.txt`):**
+  - Cài **`nvidia-ml-py`** (`pynvml`) để đọc GPU in-process thay cho subprocess `nvidia-smi.exe` (`82.68 ms`).
+  - Thay subprocess `ping.exe` (`69.81 ms`) bằng Windows **`iphlpapi.dll` (`IcmpSendEcho` qua `ctypes`)** in-process, giữ nguyên timeout `1000ms` và logic 2 lần lỗi mới về `--ms`.
+  - Lazy-import `urllib.request` chỉ khi `ENABLE_LHM_HTTP = True` để tiết kiệm RAM khởi động.
+- **Dọn gọn `.venv` & repo:** Gỡ 10 gói thừa (`imageio-ffmpeg`, `pillow`, `PyAutoGUI`, `PyScreeze`, `MouseInfo`, `PyGetWindow`, `PyMsgBox`, `pyperclip`, `PyRect`, `pytweening` — tiết kiệm ~116 MB trên đĩa) và xóa 3 file cũ/trùng (`core/monitor.py`, bản `docs/` tên cũ, `deck.gif` gốc).
+
 ## v3.0 — `?v=19` (Nút chuyển OUTPUT & dock gọn hơn)
 - **Audio Output Switcher (`core/actions.py`, `requirements.txt`):**
   - Thêm `pycaw` + `comtypes`; cài `switch_output` (`safe_in_game: true`) dùng `POST /api/action`, **không thêm polling hay background thread**.

@@ -2,3 +2,4 @@ flask
 psutil
 pycaw
 comtypes
+nvidia-ml-py

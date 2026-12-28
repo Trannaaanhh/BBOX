@@ -3,10 +3,11 @@ from ctypes import wintypes
 import json
 import os
 import re
+import socket
+import struct
 import subprocess
 import threading
 import time
-import urllib.request
 
 import psutil
 
@@ -19,9 +20,99 @@ ENABLE_LHM_HTTP = False
 # Local LibreHardwareMonitor Remote Web Server endpoint (localhost only, never WAN)
 LHM_HTTP_URL = "http://127.0.0.1:8085/data.json"
 _CREATE_NO_WINDOW = 0x08000000
-_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-_PING_MS_RE = re.compile(r"(?:time|thời gian)\s*[=<]\s*(\d+)\s*ms", re.IGNORECASE)
+_LOCAL_OPENER = None
 _TEMP_VAL_RE = re.compile(r"(-?\d+(?:[.,]\d+)?)\s*°?\s*C", re.IGNORECASE)
+
+
+class _ICMP_ECHO_REPLY(ctypes.Structure):
+    _fields_ = [
+        ("Address", wintypes.DWORD),
+        ("Status", wintypes.ULONG),
+        ("RoundTripTime", wintypes.ULONG),
+        ("DataSize", wintypes.USHORT),
+        ("Reserved", wintypes.USHORT),
+        ("Data", ctypes.c_void_p),
+        ("Options_Ttl", ctypes.c_ubyte),
+        ("Options_Tos", ctypes.c_ubyte),
+        ("Options_Flags", ctypes.c_ubyte),
+        ("Options_OptionsSize", ctypes.c_ubyte),
+        ("Options_OptionsData", ctypes.c_void_p),
+    ]
+
+
+class _IcmpPinger:
+    """In-process Windows ICMP ping via iphlpapi.dll (zero ping.exe subprocess)."""
+
+    def __init__(self, target):
+        self._target = target
+        self._dest_addr = None
+        self._handle = None
+        self._iphlpapi = None
+        self._payload = b"bbox"
+        self._reply_buf = ctypes.create_string_buffer(ctypes.sizeof(_ICMP_ECHO_REPLY) + 64)
+
+    def _init(self):
+        if os.name != "nt":
+            return False
+        if self._handle is not None:
+            return True
+        try:
+            ip_bytes = socket.inet_aton(socket.gethostbyname(self._target))
+            self._dest_addr = struct.unpack("<I", ip_bytes)[0]
+            iphlpapi = ctypes.windll.iphlpapi
+            iphlpapi.IcmpCreateFile.argtypes = []
+            iphlpapi.IcmpCreateFile.restype = ctypes.c_void_p
+            iphlpapi.IcmpCloseHandle.argtypes = [ctypes.c_void_p]
+            iphlpapi.IcmpCloseHandle.restype = wintypes.BOOL
+            iphlpapi.IcmpSendEcho.argtypes = [
+                ctypes.c_void_p,
+                wintypes.DWORD,
+                ctypes.c_void_p,
+                wintypes.WORD,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                wintypes.DWORD,
+                wintypes.DWORD,
+            ]
+            iphlpapi.IcmpSendEcho.restype = wintypes.DWORD
+            handle = iphlpapi.IcmpCreateFile()
+            if not handle or handle == ctypes.c_void_p(-1).value:
+                return False
+            self._iphlpapi = iphlpapi
+            self._handle = handle
+            return True
+        except Exception:
+            return False
+
+    def ping_ms(self, timeout_ms=1000):
+        if not self._init():
+            return None
+        try:
+            cnt = self._iphlpapi.IcmpSendEcho(
+                self._handle,
+                self._dest_addr,
+                self._payload,
+                len(self._payload),
+                None,
+                self._reply_buf,
+                len(self._reply_buf),
+                int(timeout_ms),
+            )
+            if cnt > 0:
+                reply = _ICMP_ECHO_REPLY.from_buffer(self._reply_buf)
+                if reply.Status == 0:
+                    return int(reply.RoundTripTime)
+        except Exception:
+            self.close()
+        return None
+
+    def close(self):
+        if self._handle is not None and self._iphlpapi is not None:
+            try:
+                self._iphlpapi.IcmpCloseHandle(self._handle)
+            except Exception:
+                pass
+        self._handle = None
 
 # PDH constants & structs (in-process Windows thermal zone reader — zero subprocess)
 _ERROR_SUCCESS = 0
@@ -281,6 +372,7 @@ class StatsCollector:
         self._ping_ms = None
         self._ping_fail_streak = 0
         self._pdh_thermal = _PdhThermalReader()
+        self._icmp_pinger = _IcmpPinger(PING_TARGET)
 
         vm = psutil.virtual_memory()
         ram_total_gb = int(round(vm.total / (1024.0 ** 3)))
@@ -323,6 +415,7 @@ class StatsCollector:
                 pass
             self._nvml_handle = None
         self._pdh_thermal.close()
+        self._icmp_pinger.close()
 
     def set_game_mode(self, enabled):
         enabled = bool(enabled)
@@ -360,9 +453,13 @@ class StatsCollector:
 
         temp_val = None
 
-        # 1. Optional Priority 1: LibreHardwareMonitor HTTP (only when ENABLE_LHM_HTTP = True)
+        # 1. Optional Priority 1: LibreHardwareMonitor HTTP (lazy-import urllib only when enabled)
         if ENABLE_LHM_HTTP:
+            global _LOCAL_OPENER
             try:
+                if _LOCAL_OPENER is None:
+                    import urllib.request
+                    _LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
                 with _LOCAL_OPENER.open(LHM_HTTP_URL, timeout=0.3) as resp:
                     if resp.status == 200:
                         data = json.loads(resp.read().decode("utf-8", errors="ignore"))
@@ -456,27 +553,11 @@ class StatsCollector:
             return self._ping_ms
         self._next_ping_time = now + self._ping_interval
 
-        if os.name != "nt":
-            self._ping_ms = None
-            return None
-
-        try:
-            res = subprocess.run(
-                ["ping", "-n", "1", "-w", "1000", PING_TARGET],
-                shell=False,
-                capture_output=True,
-                text=True,
-                timeout=2.0,
-                creationflags=_CREATE_NO_WINDOW,
-            )
-            if res.returncode == 0 and res.stdout:
-                m = _PING_MS_RE.search(res.stdout)
-                if m:
-                    self._ping_ms = int(m.group(1))
-                    self._ping_fail_streak = 0
-                    return self._ping_ms
-        except Exception:
-            pass
+        rtt = self._icmp_pinger.ping_ms(timeout_ms=1000)
+        if rtt is not None:
+            self._ping_ms = rtt
+            self._ping_fail_streak = 0
+            return self._ping_ms
 
         self._ping_fail_streak += 1
         if self._ping_fail_streak >= 2:

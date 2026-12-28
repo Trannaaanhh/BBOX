@@ -24,7 +24,15 @@ if os.name == "nt":
     except Exception:
         pass
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
+from werkzeug.serving import WSGIRequestHandler
+
+
+class _FastRequestHandler(WSGIRequestHandler):
+    """Enable HTTP/1.1 Keep-Alive and disable Nagle's algorithm for low LAN latency."""
+
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
 
 from core.actions import ActionRunner, _is_admin
 from core.stats import StatsCollector
@@ -81,10 +89,17 @@ def add_cache_headers(response):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             response.headers["Cache-Control"] = "public, max-age=31536000"
+    elif request.path == "/favicon.ico":
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     elif request.path == "/" or request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
     return response
+
+
+@app.route("/favicon.ico", methods=["GET"])
+def favicon():
+    return send_from_directory(BASE_DIR, "blackberry_white.ico", mimetype="image/x-icon")
 
 
 @app.route("/", methods=["GET"])
@@ -173,6 +188,13 @@ if __name__ == "__main__":
     lan_ip = _get_lan_ip()
     print(f"BlackBerry Box running: http://{lan_ip}:{port} | ADMIN: {'YES' if IS_ADMIN else 'NO'}", flush=True)
     try:
-        app.run(host=host, port=port, threaded=True, debug=False, use_reloader=False)
+        app.run(
+            host=host,
+            port=port,
+            threaded=True,
+            debug=False,
+            use_reloader=False,
+            request_handler=_FastRequestHandler,
+        )
     finally:
         stats_collector.stop(timeout=1.5)

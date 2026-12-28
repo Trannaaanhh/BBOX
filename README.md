@@ -6,14 +6,13 @@ Bảng điều khiển cảm ứng để bàn (Control Deck + Giám sát PC) ch�
 
 ```text
 Blackberry Box/
-├── server.py               # Flask server (threaded=True, BELOW_NORMAL_PRIORITY_CLASS, cache headers)
+├── server.py               # Flask server (HTTP/1.1 Keep-Alive, TCP_NODELAY, BELOW_NORMAL_PRIORITY_CLASS)
 ├── config.json             # Khai báo host/port, poll_interval_sec, idle_timeout_sec, danh sách 9 nút lưới 3×3
-├── requirements.txt        # Runtime tối giản: flask, psutil, pycaw, comtypes
+├── requirements.txt        # Runtime tối giản: flask, psutil, pycaw, comtypes, nvidia-ml-py
 ├── core/
 │   ├── __init__.py
 │   ├── actions.py          # Windows ctypes keybd_event, LockWorkStation, đổi chuột PowerShell, đổi output Pycaw
-│   ├── stats.py            # 1 daemon thread Smart-Idle (CPU, GPU, RAM, NET KB/s-MB/s, Ping, Battery, CPU Temp)
-│   └── monitor.py          # Module legacy từ v1.0 (không còn được server.py import)
+│   └── stats.py            # 1 daemon thread Smart-Idle in-process (PDH, NVML, ICMP, psutil)
 ├── data/
 │   ├── mouse_state.json    # Lưu trạng thái thiết bị chuột hiện tại bằng atomic write (ignored trong Git)
 │   └── audio_state.json    # Lưu output âm thanh (Speakers ↔ output gần nhất, ignored trong Git)
