@@ -1,4 +1,4 @@
-/* BlackBerry Box v2 — Industrial Matte Black (BB10 10.3.3 & Android 4.3 Safe)
+/* BlackBerry Box v3 — Industrial Matte Black (BB10 10.3.3 & Android 4.3 Safe)
  * Dual orientation: body.is-landscape & body.is-portrait, pixel-fitted by fitLayout().
  * NO CSS Grid, Flexbox, --var, filter, box-shadow, transition, transform, 100vh/dvh/vw.
  */
@@ -45,7 +45,7 @@ button {
   overflow: hidden;
 }
 
-/* ---------- 1. Clock + Date + Status Dot ONLY ---------- */
+/* ---------- 1. Clock + Date + Status Dot ---------- */
 .clock-box {
   background-color: #050506;
   border-bottom: 1px solid #1E1E22;
@@ -63,7 +63,40 @@ body.is-landscape .clock-box {
   white-space: nowrap;
 }
 
+.clock-line {
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.date-line {
+  margin-top: 2px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.meta-icon {
+  display: inline-block;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+.clock-icon {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  margin-top: -2px;
+}
+
+.date-icon {
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  margin-top: -1px;
+}
+
 .clock-time {
+  display: inline-block;
+  vertical-align: middle;
   font-family: "Consolas", "Courier New", monospace;
   font-size: 22px;
   font-weight: bold;
@@ -74,17 +107,17 @@ body.is-landscape .clock-box {
 }
 
 .clock-date {
+  display: inline-block;
+  vertical-align: middle;
   font-family: "Consolas", "Courier New", monospace;
   font-size: 14px;
   font-weight: bold;
   letter-spacing: 0.04em;
   color: #D1D5DB;
   line-height: 1.1;
-  margin-top: 2px;
   white-space: nowrap;
 }
 
-/* Single dot status indicator (NO ONLINE/OFFLINE text) */
 .led-dot {
   position: absolute;
   top: 8px;
@@ -143,8 +176,24 @@ body.is-landscape .clock-box {
   font-weight: bold;
   letter-spacing: 0.5px;
   color: #E5E7EB;
-  line-height: 1.1;
+  line-height: 1.15;
   margin-bottom: 1px;
+  white-space: nowrap;
+}
+
+.st-icon {
+  display: inline-block;
+  vertical-align: middle;
+  width: 11px;
+  height: 11px;
+  margin-right: 3px;
+  margin-top: -1px;
+  pointer-events: none;
+}
+
+.st-lbl-txt {
+  display: inline-block;
+  vertical-align: middle;
 }
 
 .st-val {
@@ -218,8 +267,22 @@ body.is-landscape .clock-box {
   border-color: #FF5500;
 }
 
+.btn-icon {
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.key-icon {
+  margin-right: 5px;
+  margin-top: -2px;
+}
+
 .key-label {
-  display: block;
+  display: inline-block;
+  vertical-align: middle;
   line-height: 1.2;
 }
 
@@ -237,6 +300,10 @@ body.is-landscape .clock-box {
   background-color: #0E0E10;
   color: #52525B;
   border-color: #3A2014;
+}
+
+.key-btn.is-locked .key-icon {
+  opacity: 0.45;
 }
 
 .key-btn.is-locked .lock-pip {
@@ -270,87 +337,87 @@ body.is-landscape .gif-stage {
   pointer-events: none;
 }
 
-/* ---------- 5. Pinned Bottom Dock ---------- */
+/* ---------- 5. Compact Bottom Dock (Output + Switch Mouse + Game Mode) ---------- */
 .side-dock {
   background-color: #050506;
   border-top: 1px solid #1E1E22;
-  padding: 4px 8px 6px 8px;
+  padding: 5px 8px 6px 8px;
 }
 
 body.is-landscape .side-dock {
   border-left: 1px solid #1E1E22;
 }
 
-.pomo-block {
-  padding: 0;
+.dock-output-slot {
+  display: block;
+  width: 100%;
   margin-bottom: 4px;
 }
 
-.pomo-row-table {
-  display: table;
-  width: 100%;
-  table-layout: fixed;
-}
-
-.pomo-head-cell {
-  display: table-cell;
-  width: 44%;
-  vertical-align: middle;
-  white-space: nowrap;
-  padding-right: 4px;
-}
-
-.pomo-btn-cell {
-  display: table-cell;
-  width: 28%;
-  vertical-align: middle;
-  padding-left: 3px;
-}
-
-.pomo-tag {
-  display: inline-block;
-  font-size: 9px;
-  font-weight: bold;
-  letter-spacing: 0.08em;
-  color: #A1A1AA;
-  margin-right: 4px;
-  vertical-align: baseline;
-}
-
-.pomo-time {
-  display: inline-block;
-  font-family: "Consolas", "Courier New", monospace;
-  font-size: 15px;
-  font-weight: bold;
-  color: #F4F4F5;
-  vertical-align: baseline;
-}
-
-.util-btn {
+.output-btn {
   display: block;
   width: 100%;
-  height: 30px;
+  height: 44px;
   margin: 0;
-  padding: 0 2px;
+  padding: 3px 6px;
   background-color: #1F2024;
   color: #FFFFFF;
   border: 1px solid #3F4148;
   border-radius: 4px;
   font-family: inherit;
-  font-size: 9px;
-  font-weight: bold;
-  letter-spacing: 0.06em;
+  text-align: center;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
-.util-btn-dim {
+.dock-icon {
+  margin-right: 7px;
+  margin-top: -1px;
+}
+
+.dock-text-wrap {
+  display: inline-block;
+  vertical-align: middle;
+  text-align: left;
+}
+
+.output-sub {
+  display: block;
+  font-size: 9px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: #B0B5BD;
+  line-height: 1.05;
+  margin-bottom: 1px;
+}
+
+.output-main {
+  display: block;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  color: #FFFFFF;
+  line-height: 1.1;
+}
+
+.output-btn:active,
+.output-btn.is-pressed {
+  background-color: #32343B;
+  border-color: #FF5500;
+}
+
+.output-btn.output-busy .output-main {
   color: #A1A1AA;
 }
 
-.util-btn:active,
-.util-btn.is-pressed {
-  background-color: #32343B;
-  border-color: #FF5500;
+.output-btn.output-err {
+  border-color: #5C2222;
+}
+
+.output-btn.output-err .output-main {
+  color: #EF4444;
 }
 
 /* Landscape: stacked Switch Mouse + Game Mode */
@@ -393,10 +460,10 @@ body.is-portrait .dock-slot-game {
   width: 100%;
   height: 44px;
   margin: 0;
-  padding: 2px 4px;
-  background-color: #121317;
+  padding: 3px 6px;
+  background-color: #1F2024;
   color: #FFFFFF;
-  border: 1px solid #1F2024;
+  border: 1px solid #3F4148;
   border-radius: 4px;
   font-family: inherit;
   text-align: center;
@@ -411,16 +478,16 @@ body.is-portrait .dock-slot-game {
   font-weight: bold;
   letter-spacing: 0.08em;
   color: #B0B5BD;
-  line-height: 1.1;
+  line-height: 1.05;
   margin-bottom: 1px;
 }
 
 .mouse-main {
   display: block;
   font-family: "Consolas", "Courier New", monospace;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: bold;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: #FFFFFF;
   line-height: 1.1;
 }
@@ -502,8 +569,23 @@ body.is-portrait .clock-time {
   font-size: 20px;
 }
 
+body.is-portrait .clock-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 3px;
+}
+
 body.is-portrait .clock-date {
   font-size: 12px;
+}
+
+body.is-portrait .date-icon {
+  width: 10px;
+  height: 10px;
+  margin-right: 3px;
+}
+
+body.is-portrait .date-line {
   margin-top: 1px;
 }
 
@@ -529,6 +611,12 @@ body.is-portrait .st-lbl {
   letter-spacing: 0.2px;
 }
 
+body.is-portrait .st-icon {
+  width: 9px;
+  height: 9px;
+  margin-right: 2px;
+}
+
 body.is-portrait .st-val {
   font-size: 12px;
 }
@@ -537,12 +625,31 @@ body.is-portrait .st-sub {
   font-size: 8px;
 }
 
+body.is-portrait .key-btn {
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  padding: 3px 2px;
+}
+
+body.is-portrait .btn-icon {
+  width: 15px;
+  height: 15px;
+}
+
+body.is-portrait .key-icon {
+  margin-right: 3px;
+}
+
 body.is-portrait .side-dock {
   padding: 4px 6px 6px 6px;
 }
 
-body.is-portrait .util-btn {
-  height: 28px;
+body.is-portrait .output-btn {
+  height: 36px;
+}
+
+body.is-portrait .output-main {
+  font-size: 12px;
 }
 
 body.is-portrait .mouse-btn,
@@ -576,6 +683,12 @@ body.is-portrait .mouse-main {
     font-size: 10px;
   }
 
+  body.is-landscape .st-icon {
+    width: 10px;
+    height: 10px;
+    margin-right: 2px;
+  }
+
   body.is-landscape .st-val {
     font-size: 14px;
   }
@@ -588,26 +701,60 @@ body.is-portrait .mouse-main {
     font-size: 17px;
   }
 
+  body.is-landscape .clock-icon {
+    width: 11px;
+    height: 11px;
+    margin-right: 3px;
+  }
+
   body.is-landscape .clock-date {
     font-size: 12px;
+  }
+
+  body.is-landscape .date-icon {
+    width: 10px;
+    height: 10px;
+    margin-right: 3px;
+  }
+
+  body.is-landscape .date-line {
     margin-top: 1px;
   }
 
-  body.is-landscape .side-dock {
-    padding: 3px 6px 6px 6px;
+  body.is-landscape .key-btn {
+    font-size: 11px;
+    letter-spacing: 0.04em;
   }
 
-  body.is-landscape .pomo-block {
+  body.is-landscape .btn-icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  body.is-landscape .key-icon {
+    margin-right: 4px;
+  }
+
+  body.is-landscape .side-dock {
+    padding: 4px 6px 6px 6px;
+  }
+
+  body.is-landscape .dock-output-slot {
     margin-bottom: 3px;
   }
 
-  body.is-landscape .pomo-time {
-    font-size: 13px;
+  body.is-landscape .output-btn {
+    height: 36px;
+    padding: 2px 4px;
   }
 
-  body.is-landscape .util-btn {
-    height: 26px;
-    font-size: 9px;
+  body.is-landscape .output-sub {
+    font-size: 8px;
+    margin-bottom: 0;
+  }
+
+  body.is-landscape .output-main {
+    font-size: 11px;
   }
 
   body.is-landscape .mouse-btn {

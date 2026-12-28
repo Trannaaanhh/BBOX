@@ -8,19 +8,21 @@ Bảng điều khiển cảm ứng để bàn (Control Deck + Giám sát PC) ch�
 Blackberry Box/
 ├── server.py               # Flask server (threaded=True, BELOW_NORMAL_PRIORITY_CLASS, cache headers)
 ├── config.json             # Khai báo host/port, poll_interval_sec, idle_timeout_sec, danh sách 9 nút lưới 3×3
-├── requirements.txt        # Tối giản runtime: flask, psutil
+├── requirements.txt        # Runtime tối giản: flask, psutil, pycaw, comtypes
 ├── core/
 │   ├── __init__.py
-│   ├── actions.py          # Windows ctypes keybd_event, LockWorkStation, đổi chuột PowerShell PnpDevice
+│   ├── actions.py          # Windows ctypes keybd_event, LockWorkStation, đổi chuột PowerShell, đổi output Pycaw
 │   ├── stats.py            # 1 daemon thread Smart-Idle (CPU, GPU, RAM, NET KB/s-MB/s, Ping, Battery, CPU Temp)
 │   └── monitor.py          # Module legacy từ v1.0 (không còn được server.py import)
 ├── data/
-│   └── mouse_state.json    # Lưu trạng thái thiết bị chuột hiện tại bằng atomic write (ignored trong Git)
+│   ├── mouse_state.json    # Lưu trạng thái thiết bị chuột hiện tại bằng atomic write (ignored trong Git)
+│   └── audio_state.json    # Lưu output âm thanh (Speakers ↔ output gần nhất, ignored trong Git)
 ├── templates/
-│   └── index.html          # Giao diện dual-orientation (?v=18)
+│   └── index.html          # Giao diện dual-orientation (?v=20)
 ├── static/
 │   ├── style.css           # Industrial Matte Black CSS thuần table/absolute (không Grid/Flex/--var)
 │   ├── app.js              # JavaScript ES5 thuần (touchstart, DOM diffing, fitLayout 2 chế độ)
+│   ├── icons/              # Bộ icon nét đơn sắc local từ Lucide (nút bấm, thông số, giờ/ngày)
 │   └── deck.gif            # Ảnh động trang trí tối ưu (nền #050506, RGB, 40ms/frame)
 ├── docs/
 │   └── plan.md             # Tài liệu kế hoạch gốc v1
@@ -32,8 +34,10 @@ Blackberry Box/
 
 - **Lưới 3×3 (9 nút Allowlist từ `config.json`):**
   - `safe_in_game: true`: `Play/Pause`, `G-Helper Mode` (chuyển chế độ hiệu năng xoay vòng), `Mute`, `Vol+`, `Vol-`.
-  - `safe_in_game: false` (chấm cam `#FF5500` khi bật Game Mode): `Lock`, `Task Manager`, `Alt+Tab`, `Win+Shift+S`.
-- **Tiện ích cột phải / cụm đáy:** Đồng hồ số + ngày tháng căn giữa, dot tròn báo trạng thái (`#FF5500` online / xám tối offline), ảnh động `#deckGif`, Pomodoro `25:00` (`START`/`PAUSE`/`RESET` local JS), nút `SWITCH MOUSE` 2 dòng, nút `GAME OFF` / `GAME ON`.
+  - `safe_in_game: false` (chấm cam `#FF5500` khi bật Game Mode): `Lock`, `Task Manager`, `Switch App` (`Alt+Tab`), `Screenshot` (`Win+Shift+S`).
+- **Tiện ích cột phải / cụm đáy:** Đồng hồ số + ngày tháng căn giữa, dot tròn báo trạng thái (`#FF5500` online / xám tối offline), ảnh động `#deckGif`, nút `OUTPUT` (chuyển loa ↔ tai nghe/output dùng gần nhất qua Pycaw, dùng được cả khi Game Mode bật), nút `SWITCH MOUSE` 2 dòng, nút `GAME OFF` / `GAME ON`.
+  - Nếu cắm tai nghe mới, chọn thiết bị đó **một lần trong Windows (`Win+Ctrl+V`)** rồi bấm `OUTPUT` để nút ghi nhớ và chuyển qua lại với Speakers.
+  - Không thêm polling, timer hay luồng nền cho audio.
 - **Giám sát PC (Smart-Idle):** Tự ngủ hoàn toàn khi `game_mode=true` hoặc sau `15s` không có request `/api/stats`.
 
 | Method & Endpoint | Chức năng | Payload / Phản hồi chính |
@@ -84,7 +88,7 @@ Thứ tự ưu tiên:
 - **CSS tương thích Android 4.3 WebKit (`static/style.css`):** Dùng `display: table` và `position: absolute`. Tránh CSS Grid, Flexbox, `--var`, `filter`, `box-shadow`, `transition`, `transform`, `100vh`/`dvh`/`vw`. Giữ `opacity: 1` trên `.deck-gif`.
 - **Subprocess an toàn:** Mọi lệnh gọi ngoài (`powershell`, `nvidia-smi`, `ping`) dùng list đối số, `shell=False`, `creationflags=0x08000000` (`CREATE_NO_WINDOW`) và có `timeout`.
 - **Đổi chuột an toàn:** Luôn `Enable-PnpDevice` thiết bị mới thành công rồi mới `Disable-PnpDevice` thiết bị cũ; không nhận Device Instance Path từ client.
-- **Cache-busting:** Mỗi khi sửa `style.css`, `app.js` hoặc `deck.gif`, tăng đồng bộ `?v=` trong `templates/index.html` (hiện tại: **`?v=18`**).
+- **Cache-busting:** Mỗi khi sửa `style.css`, `app.js`, icons hoặc `deck.gif`, tăng đồng bộ `?v=` trong `templates/index.html` (hiện tại: **`?v=20`**).
 
 ## Troubleshooting
 

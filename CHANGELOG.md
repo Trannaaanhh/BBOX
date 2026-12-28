@@ -2,6 +2,17 @@
 
 > Lưu ý: Thư mục dự án không có `.git` repository; các mục dưới đây được tổng hợp trung thực từ trạng thái mã nguồn, cấu trúc file và bản backup (`static/deck_backup.gif`, `core/monitor.py`, tài liệu `docs/`) đang có trên đĩa.
 
+## v3.0 — `?v=19` (Nút chuyển OUTPUT & dock gọn hơn)
+- **Audio Output Switcher (`core/actions.py`, `requirements.txt`):**
+  - Thêm `pycaw` + `comtypes`; cài `switch_output` (`safe_in_game: true`) dùng `POST /api/action`, **không thêm polling hay background thread**.
+  - Khởi tạo COM trong request (`CoInitialize` / `CoUninitialize`) dưới `_audio_lock`, đặt thiết bị mặc định cho cả 3 vai trò (`eConsole`, `eMultimedia`, `eCommunications`).
+  - Tự ghi nhớ Speakers và output khác dùng gần nhất vào `data/audio_state.json` (atomic write, ignored trong Git). Thiết bị đã nhớ bị ngắt kết nối thì báo lỗi gọn (`409 DISCONNECTED`) và giữ nguyên output hiện tại.
+- **Giao diện gọn hơn (`templates/index.html`, `static/style.css`, `static/app.js`, `config.json` — `?v=19`):**
+  - Bỏ hoàn toàn Pomodoro (HTML, CSS, JS timer), thay chỗ bằng nút **OUTPUT**.
+  - Đổi nhãn `Alt+Tab` → **SWITCH APP** và `Win+Shift+S` → **SCREENSHOT**.
+  - Thêm 3 icon nét đơn sắc local từ Lucide (`static/icons/audio-lines.svg`, `panels-top-left.svg`, `crop.svg`), không emoji, không icon font, không CDN.
+  - Cập nhật `README.md`, `CHANGELOG.md` và `.gitignore`.
+
 ## v2.x — `?v=18` (Audit sâu & hoàn thiện tài liệu)
 - **Tối ưu nhiệt độ CPU in-process (PDH):** Loại bỏ hoàn toàn nhánh spawn `powershell.exe` định kỳ trong `core/stats.py`, chuyển sang đọc trực tiếp qua `pdh.dll` (`ctypes`, `\Thermal Zone Information(\_TZ.TZ01)\Temperature`, chu kỳ `4s`, tự `PdhCloseQuery` khi `stop()`). Thêm cờ `ENABLE_LHM_HTTP = False` để tránh timeout `0.3s` khi chưa bật LibreHardwareMonitor.
 - **Backend (`server.py`, `core/actions.py`, `core/stats.py`):**

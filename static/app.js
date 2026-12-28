@@ -9,23 +9,21 @@
   var pollIntervalMs = cfg.pollIntervalMs || 2500;
   var gameMode = !!cfg.gameMode;
   var activeMouse = cfg.activeMouse || 'atk_r1';
+  var outputLabel = cfg.outputLabel || 'OUTPUT';
 
   var statsTimer = null;
   var isPolling = false;
   var isSwitchingMouse = false;
+  var isSwitchingOutput = false;
   var activeActions = 0;
   var skipNextPoll = false;
   var mouseErrTimer = null;
+  var outputErrTimer = null;
   var fitTimer = null;
   var orientTimer1 = null;
   var orientTimer2 = null;
   var connState = null;
   var lastGameModeUI = null;
-
-  var POMO_DEFAULT_SECONDS = 25 * 60;
-  var pomoRemaining = POMO_DEFAULT_SECONDS;
-  var pomoRunning = false;
-  var pomoTimer = null;
 
   // Cached DOM references (looked up once at startup)
   var elRoot = document.getElementById('deck-root');
@@ -50,10 +48,8 @@
   var elConnDot = document.getElementById('conn-dot');
   var elClockTime = document.getElementById('clock-time');
   var elClockDate = document.getElementById('clock-date');
-  var elPomoBlock = document.getElementById('pomo-block');
-  var elPomoTime = document.getElementById('pomo-time');
-  var elPomoToggle = document.getElementById('pomo-toggle');
-  var elPomoReset = document.getElementById('pomo-reset');
+  var elOutputBtn = document.getElementById('output-btn');
+  var elOutputText = document.getElementById('output-btn-text');
   var elMouseBtn = document.getElementById('mouse-btn');
   var elMouseText = document.getElementById('mouse-btn-text');
   var elGameBtn = document.getElementById('game-mode-btn');
@@ -68,6 +64,8 @@
   var payloadCacheOff = {};
   var PAYLOAD_MOUSE_ON = '{"id":"switch_mouse","game_mode":true}';
   var PAYLOAD_MOUSE_OFF = '{"id":"switch_mouse","game_mode":false}';
+  var PAYLOAD_OUTPUT_ON = '{"id":"switch_output","game_mode":true}';
+  var PAYLOAD_OUTPUT_OFF = '{"id":"switch_output","game_mode":false}';
   var PAYLOAD_GAME_ON = '{"enabled":true}';
   var PAYLOAD_GAME_OFF = '{"enabled":false}';
 
@@ -280,6 +278,19 @@
       addClass(elMouseBtn, modeClass);
     }
     setText('mouse', elMouseText, text);
+  }
+
+  /* ---------- Audio Output Label ---------- */
+  function renderOutputButton(text, modeClass) {
+    if (!elOutputBtn) {
+      return;
+    }
+    removeClass(elOutputBtn, 'output-busy');
+    removeClass(elOutputBtn, 'output-err');
+    if (modeClass) {
+      addClass(elOutputBtn, modeClass);
+    }
+    setText('output', elOutputText, text);
   }
 
   /* ---------- Game Mode ---------- */
@@ -500,60 +511,69 @@
     });
   }
 
+  function handleSwitchOutput() {
+    if (isSwitchingOutput) {
+      return;
+    }
+    if (outputErrTimer !== null) {
+      clearTimeout(outputErrTimer);
+      outputErrTimer = null;
+    }
+
+    isSwitchingOutput = true;
+    skipNextPoll = true;
+    activeActions += 1;
+    renderOutputButton('SWITCHING...', 'output-busy');
+
+    var payload = gameMode ? PAYLOAD_OUTPUT_ON : PAYLOAD_OUTPUT_OFF;
+    xhrRequest('POST', '/api/action', payload, 3500, function (ok, status, text) {
+      isSwitchingOutput = false;
+      if (activeActions > 0) {
+        activeActions -= 1;
+      }
+
+      var res = null;
+      try {
+        res = JSON.parse(text);
+      } catch (e) {
+        res = null;
+      }
+
+      if (ok && res && res.ok) {
+        setConnOnline(true);
+        if (res.output_label) {
+          outputLabel = res.output_label;
+        }
+        renderOutputButton(outputLabel, '');
+      } else {
+        if (!status) {
+          setConnOnline(false);
+        }
+        var errTxt = 'ERR: OUTPUT';
+        if (res && res.output_label) {
+          outputLabel = res.output_label;
+        }
+        if (res && res.error) {
+          if (res.error.indexOf('thứ 2') !== -1) {
+            errTxt = 'NO 2ND OUT';
+          } else if (res.error.indexOf('không kết nối') !== -1) {
+            errTxt = 'DISCONNECTED';
+          }
+        }
+        renderOutputButton(errTxt, 'output-err');
+        outputErrTimer = setTimeout(function () {
+          outputErrTimer = null;
+          renderOutputButton(outputLabel, '');
+        }, 2500);
+      }
+    });
+  }
+
   /* ---------- Digital Clock (client-side) ---------- */
   function updateClock() {
     var now = new Date();
     setText('clkt', elClockTime, pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
     setText('clkd', elClockDate, pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear());
-  }
-
-  /* ---------- Pomodoro 25-minute Timer (client-side only) ---------- */
-  function renderPomodoro() {
-    var mins = Math.floor(pomoRemaining / 60);
-    var secs = pomoRemaining % 60;
-    setText('pomo', elPomoTime, pad2(mins) + ':' + pad2(secs));
-  }
-
-  function stopPomodoroTimer() {
-    pomoRunning = false;
-    if (pomoTimer !== null) {
-      clearInterval(pomoTimer);
-      pomoTimer = null;
-    }
-    removeClass(elPomoBlock, 'pomo-running');
-    setText('pomot', elPomoToggle, 'START');
-  }
-
-  function togglePomodoro() {
-    if (pomoRunning) {
-      stopPomodoroTimer();
-      return;
-    }
-    if (pomoRemaining <= 0) {
-      pomoRemaining = POMO_DEFAULT_SECONDS;
-      removeClass(elPomoBlock, 'pomo-done');
-    }
-    pomoRunning = true;
-    addClass(elPomoBlock, 'pomo-running');
-    setText('pomot', elPomoToggle, 'PAUSE');
-    pomoTimer = setInterval(function () {
-      pomoRemaining -= 1;
-      if (pomoRemaining <= 0) {
-        pomoRemaining = 0;
-        renderPomodoro();
-        stopPomodoroTimer();
-        addClass(elPomoBlock, 'pomo-done');
-        return;
-      }
-      renderPomodoro();
-    }, 1000);
-  }
-
-  function resetPomodoro() {
-    stopPomodoroTimer();
-    pomoRemaining = POMO_DEFAULT_SECONDS;
-    removeClass(elPomoBlock, 'pomo-done');
-    renderPomodoro();
   }
 
   /* ---------- Exact Dual-Orientation Layout Fitter (BB10 / Android 4.3 safe) ---------- */
@@ -783,14 +803,13 @@
   initGrid();
   bindInstantButton(elGameBtn, toggleGameMode);
   bindInstantButton(elMouseBtn, handleSwitchMouse);
-  bindInstantButton(elPomoToggle, togglePomodoro);
-  bindInstantButton(elPomoReset, resetPomodoro);
+  bindInstantButton(elOutputBtn, handleSwitchOutput);
 
   applyGameModeUI();
   renderMouseButton(mouseLabel(activeMouse), '');
+  renderOutputButton(outputLabel, '');
   updateClock();
   setInterval(updateClock, 1000);
-  renderPomodoro();
   fitLayout();
 
   if (!gameMode) {

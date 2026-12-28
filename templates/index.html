@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>BlackBerry Box</title>
-  <link rel="stylesheet" href="/static/style.css?v=18">
+  <link rel="stylesheet" href="/static/style.css?v=20">
 </head>
 <body class="is-landscape">
   <div class="deck" id="deck-root">
@@ -14,8 +14,14 @@
     <div class="clock-box" id="clock-box">
       <span class="led-dot" id="conn-dot"></span>
       <div class="clock-inner">
-        <div class="clock-time" id="clock-time">--:--:--</div>
-        <div class="clock-date" id="clock-date">--.--.----</div>
+        <div class="clock-line">
+          <img class="meta-icon clock-icon" src="/static/icons/clock.svg?v=20" width="13" height="13" alt="">
+          <span class="clock-time" id="clock-time">--:--:--</span>
+        </div>
+        <div class="date-line">
+          <img class="meta-icon date-icon" src="/static/icons/calendar.svg?v=20" width="11" height="11" alt="">
+          <span class="clock-date" id="clock-date">--.--.----</span>
+        </div>
       </div>
     </div>
 
@@ -23,27 +29,27 @@
     <div class="stats-box" id="stats-box">
       <div class="stats-strip">
         <div class="st-cell">
-          <div class="st-lbl">CPU</div>
+          <div class="st-lbl"><img class="st-icon" src="/static/icons/cpu.svg?v=20" width="11" height="11" alt=""><span class="st-lbl-txt">CPU</span></div>
           <div class="st-val" id="st-cpu-val">--%</div>
           <div class="st-sub" id="st-cpu-sub">--&#176;C</div>
         </div>
         <div class="st-cell">
-          <div class="st-lbl">GPU</div>
+          <div class="st-lbl"><img class="st-icon" src="/static/icons/gpu.svg?v=20" width="11" height="11" alt=""><span class="st-lbl-txt">GPU</span></div>
           <div class="st-val" id="st-gpu-val">--%</div>
           <div class="st-sub" id="st-gpu-sub">--&#176;C&#183;--W</div>
         </div>
         <div class="st-cell">
-          <div class="st-lbl">RAM</div>
+          <div class="st-lbl"><img class="st-icon" src="/static/icons/memory-stick.svg?v=20" width="11" height="11" alt=""><span class="st-lbl-txt">RAM</span></div>
           <div class="st-val" id="st-ram-val">--G</div>
           <div class="st-sub" id="st-ram-sub">/--G</div>
         </div>
         <div class="st-cell st-cell-net">
-          <div class="st-lbl">NET</div>
+          <div class="st-lbl"><img class="st-icon" src="/static/icons/wifi.svg?v=20" width="11" height="11" alt=""><span class="st-lbl-txt">NET</span></div>
           <div class="st-val" id="st-net-val">--</div>
           <div class="st-sub" id="st-net-sub">&#8593;--&#183;--ms</div>
         </div>
         <div class="st-cell">
-          <div class="st-lbl">BAT</div>
+          <div class="st-lbl"><img class="st-icon" src="/static/icons/battery-charging.svg?v=20" width="11" height="11" alt=""><span class="st-lbl-txt">BAT</span></div>
           <div class="st-val" id="st-bat-val">--%</div>
           <div class="st-sub" id="st-bat-sub">--</div>
         </div>
@@ -67,6 +73,25 @@
               {% if not action.safe_in_game %}
               <span class="lock-pip"></span>
               {% endif %}
+              {% if action.id == 'play_pause' %}
+              <img class="btn-icon key-icon" src="/static/icons/play-pause.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'ghelper_mode' %}
+              <img class="btn-icon key-icon" src="/static/icons/gauge.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'mute' %}
+              <img class="btn-icon key-icon" src="/static/icons/volume-x.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'vol_up' %}
+              <img class="btn-icon key-icon" src="/static/icons/volume-2.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'vol_down' %}
+              <img class="btn-icon key-icon" src="/static/icons/volume-1.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'lock' %}
+              <img class="btn-icon key-icon" src="/static/icons/lock.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'task_manager' %}
+              <img class="btn-icon key-icon" src="/static/icons/activity.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'alt_tab' %}
+              <img class="btn-icon key-icon" src="/static/icons/panels-top-left.svg?v=20" width="20" height="20" alt="">
+              {% elif action.id == 'win_shift_s' %}
+              <img class="btn-icon key-icon" src="/static/icons/crop.svg?v=20" width="20" height="20" alt="">
+              {% endif %}
               <span class="key-label">{{ action.label }}</span>
             </button>
           </div>
@@ -78,31 +103,29 @@
 
     <!-- 4. Free GIF Stage -->
     <div class="gif-stage" id="gif-stage">
-      <img id="deckGif" class="deck-gif" src="/static/deck.gif?v=18" alt="">
+      <img id="deckGif" class="deck-gif" src="/static/deck.gif?v=20" alt="">
     </div>
 
-    <!-- 5. Pinned Bottom Dock (Pomodoro + Switch Mouse + Game Mode) -->
+    <!-- 5. Compact Bottom Dock (Output + Switch Mouse + Game Mode — unified button style) -->
     <div class="side-dock" id="side-dock">
-      <div class="pomo-block" id="pomo-block">
-        <div class="pomo-row-table">
-          <div class="pomo-head-cell">
-            <span class="pomo-tag">POMO</span>
-            <span class="pomo-time" id="pomo-time">25:00</span>
-          </div>
-          <div class="pomo-btn-cell">
-            <button type="button" class="util-btn" id="pomo-toggle">START</button>
-          </div>
-          <div class="pomo-btn-cell">
-            <button type="button" class="util-btn util-btn-dim" id="pomo-reset">RESET</button>
-          </div>
-        </div>
+      <div class="dock-output-slot">
+        <button type="button" class="output-btn" id="output-btn">
+          <img class="btn-icon dock-icon" src="/static/icons/audio-lines.svg?v=20" width="20" height="20" alt="">
+          <span class="dock-text-wrap">
+            <span class="output-sub">OUTPUT</span>
+            <span class="output-main" id="output-btn-text">{{ output_label }}</span>
+          </span>
+        </button>
       </div>
 
       <div class="dock-btn-group">
         <div class="dock-slot dock-slot-mouse">
           <button type="button" class="mouse-btn" id="mouse-btn">
-            <span class="mouse-sub">SWITCH MOUSE</span>
-            <span class="mouse-main" id="mouse-btn-text">{% if active_mouse == 'm348' %}M348{% else %}ATK R1{% endif %}</span>
+            <img class="btn-icon dock-icon" src="/static/icons/mouse.svg?v=20" width="20" height="20" alt="">
+            <span class="dock-text-wrap">
+              <span class="mouse-sub">SWITCH MOUSE</span>
+              <span class="mouse-main" id="mouse-btn-text">{% if active_mouse == 'm348' %}M348{% else %}ATK R1{% endif %}</span>
+            </span>
           </button>
         </div>
         <div class="dock-slot dock-slot-game">
@@ -123,9 +146,10 @@
     window.BBBOX_CONFIG = {
       gameMode: {% if game_mode %}true{% else %}false{% endif %},
       activeMouse: "{{ active_mouse }}",
+      outputLabel: "{{ output_label }}",
       pollIntervalMs: {{ poll_interval_ms }}
     };
   </script>
-  <script type="text/javascript" src="/static/app.js?v=18"></script>
+  <script type="text/javascript" src="/static/app.js?v=20"></script>
 </body>
 </html>

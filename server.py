@@ -96,6 +96,7 @@ def index():
         "index.html",
         actions=action_runner.list_public_actions(),
         active_mouse=action_runner.get_active_mouse(),
+        output_label=action_runner.get_output_label(),
         game_mode=current_game_mode,
         poll_interval_ms=poll_interval_ms,
         is_admin=IS_ADMIN,

@@ -10,6 +10,7 @@ __pycache__/
 *.tmp
 data/*.tmp
 data/mouse_state.json
+data/audio_state.json
 
 # Large binary installer & backup (kept locally on disk)
 static/viabrowser.apk

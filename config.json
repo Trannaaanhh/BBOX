@@ -60,7 +60,7 @@
     },
     {
       "id": "alt_tab",
-      "label": "Alt+Tab",
+      "label": "Switch App",
       "type": "hotkey",
       "keys": ["alt", "tab"],
       "lockable": true,
@@ -68,7 +68,7 @@
     },
     {
       "id": "win_shift_s",
-      "label": "Win+Shift+S",
+      "label": "Screenshot",
       "type": "hotkey",
       "keys": ["win", "shift", "s"],
       "safe_in_game": false

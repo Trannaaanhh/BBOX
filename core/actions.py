@@ -16,6 +16,7 @@ MOUSE_MAP = {
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOUSE_STATE_PATH = os.path.join(BASE_DIR, "data", "mouse_state.json")
+AUDIO_STATE_PATH = os.path.join(BASE_DIR, "data", "audio_state.json")
 
 # Windows API constants
 _KEYEVENTF_EXTENDEDKEY = 0x0001
@@ -126,26 +127,87 @@ def _is_admin():
         return False
 
 
+def _is_speakers_name(name):
+    low = (name or "").strip().lower()
+    return low.startswith("speakers") or ("speaker" in low) or low.startswith("loa")
+
+
+def _short_output_label(name):
+    raw = (name or "").strip()
+    if not raw:
+        return "OUTPUT"
+    low = raw.lower()
+    if "speaker" in low or low.startswith("loa"):
+        return "SPEAKERS"
+    if "headphone" in low:
+        return "HEADPHONES"
+    if "headset" in low:
+        return "HEADSET"
+    short = raw.split("(")[0].strip() or raw
+    return short[:14].upper()
+
+
+def _default_audio_list_and_set(target_id=None):
+    """COM-safe helper using Pycaw. When target_id is None, returns (default_dev, active_devs)."""
+    import comtypes
+    from pycaw.constants import EDataFlow, ERole
+    from pycaw.pycaw import AudioUtilities
+
+    comtypes.CoInitialize()
+    try:
+        if target_id is not None:
+            AudioUtilities.SetDefaultDevice(
+                target_id,
+                roles=[ERole.eConsole, ERole.eMultimedia, ERole.eCommunications],
+            )
+            return None
+        default_dev = AudioUtilities.GetSpeakers()
+        active_devs = AudioUtilities.GetAllDevices(
+            data_flow=EDataFlow.eRender.value,
+            device_state=1,
+        )
+        return default_dev, active_devs
+    finally:
+        comtypes.CoUninitialize()
+
+
+def _atomic_write_json(path, payload):
+    parent = os.path.dirname(path)
+    if parent and not os.path.isdir(parent):
+        os.makedirs(parent, exist_ok=True)
+    tmp_path = f"{path}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, separators=(",", ":"))
+        f.flush()
+    os.replace(tmp_path, path)
+
+
 class ActionRunner:
-    """Executes only Allowlisted action IDs using Windows ctypes API and PowerShell PnpDevice."""
+    """Executes only Allowlisted action IDs using Windows ctypes API, PowerShell PnpDevice, and Pycaw."""
 
     def __init__(
         self,
         actions_config,
         mouse_state_path=MOUSE_STATE_PATH,
+        audio_state_path=AUDIO_STATE_PATH,
         pnputil_runner=None,
         admin_checker=None,
+        audio_backend=None,
     ):
         self._actions = {}
         self._grid_actions = []
         self._mode_lock = threading.Lock()
         self._mode_indices = {}
         self._mouse_lock = threading.Lock()
+        self._audio_lock = threading.Lock()
         self._mouse_state_path = mouse_state_path
+        self._audio_state_path = audio_state_path
         self._is_custom_runner = pnputil_runner is not None
         self._ps_runner = pnputil_runner or _default_pnputil_runner
         self._admin_checker = admin_checker or _is_admin
+        self._audio_backend = audio_backend or _default_audio_list_and_set
         self._active_mouse = self._load_mouse_state()
+        self._audio_state = self._load_audio_state()
 
         for item in actions_config:
             action_id = item.get("id")
@@ -158,12 +220,20 @@ class ActionRunner:
                 if isinstance(cycle_modes, list) and cycle_modes:
                     self._mode_indices[action_id] = 0
 
-        # Always ensure switch_mouse is allowlisted (safe_in_game=True)
+        # Always ensure switch_mouse & switch_output are allowlisted (safe_in_game=True)
         if "switch_mouse" not in self._actions:
             self._actions["switch_mouse"] = {
                 "id": "switch_mouse",
                 "label": "Switch Mouse",
                 "type": "switch_mouse",
+                "safe_in_game": True,
+                "placement": "side",
+            }
+        if "switch_output" not in self._actions:
+            self._actions["switch_output"] = {
+                "id": "switch_output",
+                "label": "Output",
+                "type": "switch_output",
                 "safe_in_game": True,
                 "placement": "side",
             }
@@ -181,20 +251,42 @@ class ActionRunner:
 
     def _save_mouse_state(self, key):
         try:
-            parent = os.path.dirname(self._mouse_state_path)
-            if parent and not os.path.isdir(parent):
-                os.makedirs(parent, exist_ok=True)
-            tmp_path = f"{self._mouse_state_path}.tmp"
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump({"active_mouse": key}, f, separators=(",", ":"))
-                f.flush()
-            os.replace(tmp_path, self._mouse_state_path)
+            _atomic_write_json(self._mouse_state_path, {"active_mouse": key})
+        except Exception:
+            pass
+
+    def _load_audio_state(self):
+        default_state = {
+            "speakers_id": "",
+            "speakers_name": "",
+            "other_id": "",
+            "other_name": "",
+            "last_label": "OUTPUT",
+        }
+        try:
+            with open(self._audio_state_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                for k in default_state:
+                    if isinstance(data.get(k), str):
+                        default_state[k] = data[k]
+        except Exception:
+            pass
+        return default_state
+
+    def _save_audio_state(self, state):
+        try:
+            _atomic_write_json(self._audio_state_path, state)
         except Exception:
             pass
 
     def get_active_mouse(self):
         with self._mouse_lock:
             return self._active_mouse
+
+    def get_output_label(self):
+        with self._audio_lock:
+            return self._audio_state.get("last_label") or "OUTPUT"
 
     def list_public_actions(self):
         result = []
@@ -299,6 +391,125 @@ class ActionRunner:
                 "label": target_label,
             }
 
+    def _switch_output(self):
+        with self._audio_lock:
+            try:
+                default_dev, active_devs = self._audio_backend(None)
+            except Exception as exc:
+                return False, 500, {
+                    "ok": False,
+                    "id": "switch_output",
+                    "error": f"Audio error: {exc}",
+                }
+
+            active_by_id = {}
+            for dev in (active_devs or []):
+                dev_id = getattr(dev, "id", None)
+                if dev_id:
+                    active_by_id[dev_id] = dev
+
+            curr_id = getattr(default_dev, "id", "") if default_dev is not None else ""
+            curr_name = getattr(default_dev, "FriendlyName", "") if default_dev is not None else ""
+            if not curr_id:
+                return False, 500, {
+                    "ok": False,
+                    "id": "switch_output",
+                    "error": "No default output.",
+                }
+
+            state = dict(self._audio_state)
+            curr_is_speakers = _is_speakers_name(curr_name)
+
+            # Remember current default device so choosing a new headset once via Win+Ctrl+V updates it
+            if curr_is_speakers:
+                state["speakers_id"] = curr_id
+                state["speakers_name"] = curr_name
+            else:
+                state["other_id"] = curr_id
+                state["other_name"] = curr_name
+
+            target_id = ""
+            target_name = ""
+
+            if curr_is_speakers:
+                remembered_id = state.get("other_id", "")
+                if remembered_id:
+                    if remembered_id not in active_by_id:
+                        self._audio_state = state
+                        self._save_audio_state(state)
+                        return False, 409, {
+                            "ok": False,
+                            "id": "switch_output",
+                            "output_label": _short_output_label(curr_name),
+                            "error": "Output đã nhớ không kết nối.",
+                        }
+                    target_id = remembered_id
+                    target_name = getattr(active_by_id[remembered_id], "FriendlyName", state.get("other_name", ""))
+                else:
+                    # First-time toggle: pick first active non-Speakers device if available
+                    for dev_id, dev in active_by_id.items():
+                        dname = getattr(dev, "FriendlyName", "")
+                        if dev_id != curr_id and not _is_speakers_name(dname):
+                            target_id = dev_id
+                            target_name = dname
+                            break
+                    if not target_id:
+                        return False, 409, {
+                            "ok": False,
+                            "id": "switch_output",
+                            "output_label": _short_output_label(curr_name),
+                            "error": "Chưa có output thứ 2.",
+                        }
+            else:
+                remembered_spk = state.get("speakers_id", "")
+                if remembered_spk and remembered_spk in active_by_id:
+                    target_id = remembered_spk
+                    target_name = getattr(active_by_id[remembered_spk], "FriendlyName", state.get("speakers_name", ""))
+                else:
+                    for dev_id, dev in active_by_id.items():
+                        dname = getattr(dev, "FriendlyName", "")
+                        if dev_id != curr_id and _is_speakers_name(dname):
+                            target_id = dev_id
+                            target_name = dname
+                            break
+                    if not target_id:
+                        return False, 409, {
+                            "ok": False,
+                            "id": "switch_output",
+                            "output_label": _short_output_label(curr_name),
+                            "error": "Speakers không kết nối.",
+                        }
+
+            try:
+                self._audio_backend(target_id)
+            except Exception as exc:
+                return False, 500, {
+                    "ok": False,
+                    "id": "switch_output",
+                    "output_label": _short_output_label(curr_name),
+                    "error": f"Switch failed: {exc}",
+                }
+
+            if _is_speakers_name(target_name):
+                state["speakers_id"] = target_id
+                state["speakers_name"] = target_name
+            else:
+                state["other_id"] = target_id
+                state["other_name"] = target_name
+
+            short_lbl = _short_output_label(target_name)
+            state["last_label"] = short_lbl
+            self._audio_state = state
+            self._save_audio_state(state)
+
+            return True, 200, {
+                "ok": True,
+                "id": "switch_output",
+                "output_label": short_lbl,
+                "output_name": target_name,
+                "label": short_lbl,
+            }
+
     def execute(self, action_id, game_mode=False):
         if not isinstance(action_id, str) or not action_id.strip():
             return False, 400, {"ok": False, "error": "Invalid action id."}
@@ -313,6 +524,8 @@ class ActionRunner:
         action_type = action.get("type", "").lower()
         if action_type == "switch_mouse":
             return self._switch_mouse()
+        if action_type == "switch_output":
+            return self._switch_output()
 
         try:
             if action_type == "media_key":
