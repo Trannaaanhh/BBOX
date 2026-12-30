@@ -6,9 +6,9 @@ Bảng điều khiển cảm ứng để bàn (Control Deck + Giám sát PC) ch�
 
 ```text
 Blackberry Box/
-├── server.py               # Flask server (HTTP/1.1 Keep-Alive, TCP_NODELAY, BELOW_NORMAL_PRIORITY_CLASS)
+├── server.py               # Waitress + Flask server (HTTP/1.1 Keep-Alive, TCP_NODELAY, threads=4)
 ├── config.json             # Khai báo host/port, poll_interval_sec, idle_timeout_sec, danh sách 9 nút lưới 3×3
-├── requirements.txt        # Runtime tối giản: flask, psutil, pycaw, comtypes, nvidia-ml-py
+├── requirements.txt        # Runtime tối giản: flask, waitress, psutil, pycaw, comtypes, nvidia-ml-py
 ├── core/
 │   ├── __init__.py
 │   ├── actions.py          # Windows ctypes keybd_event, LockWorkStation, đổi chuột PowerShell, đổi output Pycaw
@@ -41,15 +41,16 @@ Blackberry Box/
 
 | Method & Endpoint | Chức năng | Payload / Phản hồi chính |
 | :--- | :--- | :--- |
-| `GET /` | Trả giao diện HTML (`no-store`) | Render `templates/index.html` từ `config.json` |
+| `GET /` | Trả giao diện HTML (`no-store`) | Render `templates/index.html` từ `config.json` (chuyển hướng `/login` nếu đã bật `pin`) |
+| `GET /login` / `POST /login` | Đăng nhập PIN tùy chọn | Chỉ hoạt động khi `config.json` đặt `"pin"` khác rỗng (cookie `HttpOnly`, giới hạn 5 lần sai/60s) |
 | `GET /api/stats` | Trả snapshot cache RAM (`< 1 ms`, `no-store`) | `cpu_percent`, `cpu_temp`, `gpu_percent`, `gpu_temp`, `gpu_power`, `ram_used_gb`, `ram_total_gb`, `net_down_str`, `net_up_str`, `ping_ms`, `battery`, `active_mouse`, `game_mode`, `is_admin` |
 | `POST /api/game_mode` | Bật/tắt Game Mode & dừng/đánh thức luồng nền | Body: `{"enabled": true\|false}` |
-| `POST /api/action` | Thực thi action Allowlist | Body: `{"id": "alt_tab", "game_mode": false}` (`400` nếu payload sai kiểu, `403` nếu ngoài Allowlist hoặc bị khóa) |
+| `POST /api/action` | Thực thi action Allowlist | Body: `{"id": "alt_tab"}` — trạng thái Game Mode do **server quyết định**, bỏ qua `game_mode` từ client (`400` sai kiểu, `401` chưa đăng nhập PIN, `403` ngoài Allowlist hoặc bị khóa) |
 
 ## Cách chạy nhanh
 
 > **Lưu ý:** Tính năng đổi chuột (`SWITCH MOUSE`) yêu cầu quyền **Administrator** để chạy `Enable-PnpDevice` / `Disable-PnpDevice`. Khi khởi động, server in đúng 1 dòng trạng thái:
-> `BlackBerry Box running: http://<IPv4>:5000 | ADMIN: YES/NO`
+> `BlackBerry Box running: http://<IPv4>:5000 | ADMIN: YES/NO | GPU: ON/OFF | PIN: ON/OFF`
 
 - **Cách 1:** Chạy trực tiếp bằng shortcut đã bật sẵn quyền **Administrator**.
 - **Cách 2 (PowerShell Run as Administrator):**
@@ -64,6 +65,9 @@ Blackberry Box/
 | Hằng số / Khóa | Vị trí | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- |
 | `host` / `port` | `config.json` | `"0.0.0.0"` / `5000` | Địa chỉ và cổng lắng nghe LAN |
+| `enable_gpu_poll` | `config.json` | `true` (cấu hình hiện tại) | `false`: bỏ qua cả `pynvml` lẫn `nvidia-smi`; `true`: poll GPU định kỳ, hiện khoảng mỗi `4.5s` |
+| `game_mode_default` | `config.json` | `false` | Trạng thái Game Mode mặc định khi khởi động server |
+| `pin` | `config.json` | `""` | Mã PIN tùy chọn; để trống nếu chỉ dùng trong LAN tin cậy, đặt chuỗi bất kỳ để bật xác thực `/login` & `X-BBBOX-PIN` |
 | `poll_interval_sec` | `config.json` | `2.5` | Chu kỳ poll `/api/stats` (giây) |
 | `idle_timeout_sec` | `config.json` | `15` | Tự ngủ Smart-Idle khi không có request |
 | `PING_TARGET` | `core/stats.py` | `"1.1.1.1"` | Có thể đổi sang IP router LAN hoặc DNS khác |
@@ -81,11 +85,20 @@ Thứ tự ưu tiên:
 2. **WMI** `root\LibreHardwareMonitor` / `root\OpenHardwareMonitor` (nếu môi trường có sẵn gói `wmi`).
 3. **Windows PDH in-process:** `\Thermal Zone Information(\_TZ.TZ01)\Temperature` (tự enum instance đầu tiên nếu khác tên).
 
+## Bảo vệ mạng LAN
+
+- Mặc định server nghe trên `0.0.0.0:5000` để thiết bị trong LAN kết nối được, và `pin` đang để trống (`""`) để thao tác nhanh trong mạng nhà tin cậy.
+- **Trước khi dùng ngoài LAN tin cậy (Wi-Fi công cộng/chia sẻ):**
+  1. Đặt `"pin"` trong `config.json` (ví dụ chuỗi số/ký tự riêng). Mọi request tới `/` và `/api/*` sẽ yêu cầu đăng nhập tại `/login` (cookie `HttpOnly; SameSite=Lax`, giới hạn `5` lần sai / `60s` mỗi IP) hoặc header `X-BBBOX-PIN`.
+  2. Giới hạn Windows Firewall chỉ cho phép cổng `5000` trên profile **Private Network**.
+  3. Nếu chỉ test cục bộ trên máy host, đổi `"host": "127.0.0.1"`.
+- **Game Mode:** Trạng thái `game_mode` do **server kiểm soát** (`POST /api/game_mode`); request `POST /api/action` không thể tự gửi `"game_mode": false` để vượt khóa.
+
 ## Ràng buộc kỹ thuật (Technical Guardrails)
 
 - **JavaScript ES5 thuần (`static/app.js`):** Chỉ dùng `var`, `function`, `XMLHttpRequest`, `JSON.parse`. Tránh `let`, `const`, `=>`, `fetch`, `Promise`, `class`, template literal để tương thích trình duyệt cũ.
 - **CSS tương thích Android 4.3 WebKit (`static/style.css`):** Dùng `display: table` và `position: absolute`. Tránh CSS Grid, Flexbox, `--var`, `filter`, `box-shadow`, `transition`, `transform`, `100vh`/`dvh`/`vw`. Giữ `opacity: 1` trên `.deck-gif`.
-- **Subprocess an toàn:** Mọi lệnh gọi ngoài (`powershell`, `nvidia-smi`, `ping`) dùng list đối số, `shell=False`, `creationflags=0x08000000` (`CREATE_NO_WINDOW`) và có `timeout`.
+- **Subprocess an toàn:** Lệnh ngoài (`powershell` và nhánh fallback `nvidia-smi`) dùng list đối số, `shell=False`, `creationflags=0x08000000` (`CREATE_NO_WINDOW`) và có `timeout`. Ping dùng Windows ICMP API in-process.
 - **Đổi chuột an toàn:** Luôn `Enable-PnpDevice` thiết bị mới thành công rồi mới `Disable-PnpDevice` thiết bị cũ; không nhận Device Instance Path từ client.
 - **Cache-busting:** Mỗi khi sửa `style.css`, `app.js`, icons hoặc `deck.gif`, tăng đồng bộ `?v=` trong `templates/index.html` (hiện tại: **`?v=20`**).
 
@@ -95,4 +108,6 @@ Thứ tự ưu tiên:
 - **`ERR: MOUSE`:** Kiểm tra Device Instance Path trong Device Manager hoặc kết nối thiết bị đích. Dự án dùng PowerShell `Enable-PnpDevice` / `Disable-PnpDevice` thay cho `pnputil`.
 - **CPU hiện `--°C`:** Kiểm tra thermal zone counter trên máy hoặc bật LibreHardwareMonitor cổng `8085` (`ENABLE_LHM_HTTP = True`).
 - **Ping hiện `--ms`:** Mạng chặn ICMP tới `PING_TARGET` hoặc rớt gói; có thể đổi sang IP router LAN.
+- **GPU hiện `--%` / `--°C·--W`:** `enable_gpu_poll` hiện là `true` trong `config.json`; đặt thành `false` để bỏ qua NVML và `nvidia-smi`, hoặc kiểm tra NVML/driver nếu muốn tiếp tục theo dõi GPU.
+- **Lỗi `401 Unauthorized`:** Đã bật `"pin"` trong `config.json`; đăng nhập tại `/login` hoặc gửi header `X-BBBOX-PIN`.
 - **Giao diện không đổi sau khi sửa file tĩnh:** Tăng `?v=` trong `templates/index.html` rồi tải lại trang.

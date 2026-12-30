@@ -326,14 +326,6 @@ def _find_lhm_cpu_temp(node):
     candidates.sort(key=lambda pair: pair[0])
     return candidates[0][1]
 
-# Optional in-process GPU reader (zero subprocess if pynvml is installed)
-try:
-    import pynvml as _pynvml
-    _HAS_PYNVML = True
-except Exception:
-    _pynvml = None
-    _HAS_PYNVML = False
-
 # Optional WMI reader for LibreHardwareMonitor / OpenHardwareMonitor (no install forced)
 try:
     import wmi as _wmi
@@ -346,11 +338,19 @@ except Exception:
 class StatsCollector:
     """Single daemon thread Smart-Idle collector backed by an in-memory cache."""
 
-    def __init__(self, poll_interval=2.5, idle_timeout=15.0, gpu_interval=4.5, ping_interval=4.5):
+    def __init__(
+        self,
+        poll_interval=2.5,
+        idle_timeout=15.0,
+        gpu_interval=4.5,
+        ping_interval=4.5,
+        enable_gpu_poll=False,
+    ):
         self._poll_interval = max(1.0, float(poll_interval))
         self._idle_timeout = max(5.0, float(idle_timeout))
         self._gpu_interval = max(3.0, float(gpu_interval))
         self._ping_interval = max(3.0, float(ping_interval))
+        self._enable_gpu_poll = bool(enable_gpu_poll)
 
         self._lock = threading.Lock()
         self._wake_event = threading.Event()
@@ -361,6 +361,9 @@ class StatsCollector:
         self._game_mode = False
         self._is_sleeping = False
 
+        # NVML is lazy-imported only when enable_gpu_poll=True
+        self._pynvml = None
+        self._nvml_checked = False
         self._nvml_handle = None
         self._nvml_failed = False
         self._next_gpu_time = 0.0
@@ -408,9 +411,9 @@ class StatsCollector:
         self._wake_event.set()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=timeout)
-        if _HAS_PYNVML and self._nvml_handle is not None:
+        if self._pynvml is not None and self._nvml_handle is not None:
             try:
-                _pynvml.nvmlShutdown()
+                self._pynvml.nvmlShutdown()
             except Exception:
                 pass
             self._nvml_handle = None
@@ -490,18 +493,32 @@ class StatsCollector:
         return temp_val
 
     def _read_gpu(self, now):
+        if not self._enable_gpu_poll:
+            return (None, None, None)
+
         if now < self._next_gpu_time:
             return self._gpu_state
 
+        # Lazy-import pynvml once only when enable_gpu_poll is enabled
+        if not self._nvml_checked:
+            self._nvml_checked = True
+            try:
+                import pynvml as _pynvml
+                self._pynvml = _pynvml
+            except Exception:
+                self._pynvml = None
+
         # Prefer in-process pynvml (0 subprocess)
-        if _HAS_PYNVML and not self._nvml_failed:
+        if self._pynvml is not None and not self._nvml_failed:
             try:
                 if self._nvml_handle is None:
-                    _pynvml.nvmlInit()
-                    self._nvml_handle = _pynvml.nvmlDeviceGetHandleByIndex(0)
-                util = _pynvml.nvmlDeviceGetUtilizationRates(self._nvml_handle)
-                temp = _pynvml.nvmlDeviceGetTemperature(self._nvml_handle, _pynvml.NVML_TEMPERATURE_GPU)
-                power_mw = _pynvml.nvmlDeviceGetPowerUsage(self._nvml_handle)
+                    self._pynvml.nvmlInit()
+                    self._nvml_handle = self._pynvml.nvmlDeviceGetHandleByIndex(0)
+                util = self._pynvml.nvmlDeviceGetUtilizationRates(self._nvml_handle)
+                temp = self._pynvml.nvmlDeviceGetTemperature(
+                    self._nvml_handle, self._pynvml.NVML_TEMPERATURE_GPU
+                )
+                power_mw = self._pynvml.nvmlDeviceGetPowerUsage(self._nvml_handle)
                 self._gpu_state = (int(util.gpu), int(temp), int(round(power_mw / 1000.0)))
                 self._next_gpu_time = now + self._gpu_interval
                 return self._gpu_state

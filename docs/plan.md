@@ -1,6 +1,6 @@
 # BlackBerry Box — Tài liệu Kế hoạch Kỹ thuật & Triển khai
 
-> **Lưu ý cập nhật:** Đây là tài liệu kế hoạch gốc giai đoạn v1. Kiến trúc, cấu hình, API, ràng buộc kỹ thuật và lịch sử thay đổi mới nhất (`v2` / **`?v=18`**) xem tại [README.md](../README.md) và [CHANGELOG.md](../CHANGELOG.md).
+> **Lưu ý cập nhật:** Đây là tài liệu kế hoạch gốc giai đoạn v1 (giữ lại để tham khảo). Kiến trúc, cấu hình, API, bảo mật LAN và lịch sử thay đổi mới nhất (**`v3.2`** / **`?v=20`**) xem tại [README.md](../README.md) và [CHANGELOG.md](../CHANGELOG.md). Các file v1 như `core/monitor.py`, `pyautogui`, `core/audio.py` hay `start_silent.pyw` trong bản kế hoạch này không còn khớp với cấu trúc hiện tại.
 
 > **Tên dự án:** BlackBerry Box (`bbbox`)
 > **Thiết bị hiển thị:** BlackBerry Leap (STR100-2, BlackBerry OS 10.3.3.2137)
@@ -64,9 +64,9 @@ Mục tiêu cốt lõi: **không gây micro-stutter hay tụt FPS** khi chơi ga
   * Nếu sau **15 giây** không có request nào từ BB10 (khi tắt màn hình hoặc rời bàn), thread tự chuyển sang trạng thái ngủ hoàn toàn cho đến khi có kết nối mới.
 * **Tôn trọng chế độ GPU trên G-Helper:**
   * Không gọi lệnh `nvidia-smi` lặp lại để tránh spawn tiến trình mới gây khựng hình.
-  * Phần đọc GPU qua `pynvml` mặc định **tắt hoặc cập nhật chậm mỗi 5–10 giây** (bật/tắt qua cờ `"enable_gpu_poll"` trong `config.json`) để không đánh thức GPU rời khi máy đang ở chế độ Eco.
+  * `StatsCollector` mặc định tắt GPU nếu không nhận cấu hình; `config.json` hiện đặt `enable_gpu_poll: true`. Khi đặt `false`, `core/stats.py` **bỏ qua hoàn toàn cả `pynvml` (`nvml.dll`) lẫn `nvidia-smi`** (không import `pynvml`, không đánh thức GPU rời khi máy ở chế độ Eco). Khi bật, collector poll GPU khoảng mỗi `4.5s` (ưu tiên `pynvml`, chỉ fallback `nvidia-smi` nếu cần).
 * **Xử lý COM thread-safe cho `pycaw`:**
-  * Khi Flask xử lý request đa luồng, gọi trực tiếp `pycaw` dễ dính lỗi `CoInitialize has not been called`. Trong `core/audio.py` cần bọc `comtypes.CoInitialize()` / `CoUninitialize()` rõ ràng hoặc dùng khóa luồng (mutex).
+  * Waitress xử lý request đa luồng; `core/actions.py` bọc các lệnh Pycaw bằng `comtypes.CoInitialize()` / `CoUninitialize()` và khóa audio.
 * **Chế độ Game Lock chống bấm nhầm:**
   * Trên giao diện BB10 có nút gạt **Game Mode**: khi bật, các nút nguy hiểm lúc đang combat (`Alt+Tab`, `Lock`, `Task Manager`, `Win+Shift+S`) sẽ bị khóa tạm thời, chỉ giữ lại các nút an toàn cấp hệ thống (`Play/Pause`, `G-Helper Mode`, `Volume`, `Mute`).
 
@@ -101,7 +101,7 @@ Mục tiêu cốt lõi: **không gây micro-stutter hay tụt FPS** khi chơi ga
 ### Bảo mật & Lưu ý thiết bị
 
 * **Nguyên tắc Allowlist:** Điện thoại chỉ gửi mã hành động (`id`), tuyệt đối không gửi lệnh CMD/PowerShell thô từ trình duyệt lên máy tính để chặn nguy cơ thực thi lệnh trái phép (RCE).
-* **Tường lửa & PIN:** Chỉ mở cổng `5000` trên cấu hình **Private Network** của Windows Firewall. Tùy chọn mã **PIN 4 số** lưu qua cookie đơn giản để người khác chung Wi-Fi không bấm điều khiển nhầm.
+* **Tường lửa, PIN & Game Mode:** Chỉ mở cổng `5000` trên cấu hình **Private Network** của Windows Firewall. Khi đặt mã `"pin"` trong `config.json`, `server.py` (từ `v3.2`) yêu cầu đăng nhập `/login` (cookie `HttpOnly`, kèm header `X-BBBOX-PIN` và giới hạn thử sai). Trạng thái **Game Mode** trong `POST /api/action` được kiểm soát bởi server, bỏ qua cờ `game_mode` do client gửi lên.
 * **IP tĩnh trong LAN:** Nên gán cố định IPv4 nội bộ cho laptop trên router Wi-Fi (DHCP reservation) để link đã ghim trên BB Leap không bị đổi sau khi khởi động lại.
 * **Lưu ý phần cứng BlackBerry Leap:**
   * Không bấm Wipe/Reset máy khi tài khoản BlackBerry ID cũ chưa được gỡ.

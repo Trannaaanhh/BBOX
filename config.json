@@ -3,7 +3,7 @@
   "port": 5000,
   "poll_interval_sec": 2.5,
   "idle_timeout_sec": 15,
-  "enable_gpu_poll": false,
+  "enable_gpu_poll": true,
   "game_mode_default": false,
   "pin": "",
   "actions": [

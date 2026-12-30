@@ -113,7 +113,7 @@ def _default_pnputil_runner(args):
         shell=False,
         capture_output=True,
         text=True,
-        timeout=8,
+        timeout=16,
         creationflags=_CREATE_NO_WINDOW if os.name == "nt" else 0,
     )
 
@@ -320,58 +320,44 @@ class ActionRunner:
                     "error": "Cần quyền Administrator để đổi chuột.",
                 }
 
-            # Safety order: ENABLE target FIRST via PowerShell PnpDevice, only DISABLE old if enable succeeds
-            enable_cmd = [
+            # Single PowerShell process: ENABLE target FIRST, only DISABLE old if enable succeeds (timeout 16s)
+            ps_script = (
+                "$ErrorActionPreference = 'Stop'; "
+                f"try {{ Enable-PnpDevice -InstanceId '{target_id}' -Confirm:$false -ErrorAction Stop }} "
+                "catch { [Console]::Error.WriteLine($_.Exception.Message); exit 10 }; "
+                f"try {{ Disable-PnpDevice -InstanceId '{old_id}' -Confirm:$false -ErrorAction Stop }} "
+                "catch { [Console]::Error.WriteLine($_.Exception.Message); exit 11 }"
+            )
+            switch_cmd = [
                 "powershell",
                 "-NoProfile",
+                "-NonInteractive",
                 "-WindowStyle",
                 "Hidden",
                 "-Command",
-                f"Enable-PnpDevice -InstanceId '{target_id}' -Confirm:$false -ErrorAction Stop",
-            ]
-            disable_cmd = [
-                "powershell",
-                "-NoProfile",
-                "-WindowStyle",
-                "Hidden",
-                "-Command",
-                f"Disable-PnpDevice -InstanceId '{old_id}' -Confirm:$false -ErrorAction Stop",
+                ps_script,
             ]
 
             try:
-                res_enable = self._ps_runner(enable_cmd)
+                res = self._ps_runner(switch_cmd)
             except Exception as exc:
                 return False, 500, {
                     "ok": False,
                     "id": "switch_mouse",
                     "active_mouse": old_key,
-                    "error": f"Enable failed: {exc}",
+                    "error": f"Switch failed: {exc}",
                 }
 
-            if res_enable.returncode != 0:
-                hint = "Cần quyền Admin" if not self._admin_checker() else "Enable-PnpDevice lỗi"
-                detail = (getattr(res_enable, "stderr", "") or getattr(res_enable, "stdout", "") or "").strip()
-                err = hint if not detail else f"{hint}: {detail[:80]}"
-                return False, 500, {
-                    "ok": False,
-                    "id": "switch_mouse",
-                    "active_mouse": old_key,
-                    "error": err,
-                }
-
-            try:
-                res_disable = self._ps_runner(disable_cmd)
-            except Exception as exc:
-                return False, 500, {
-                    "ok": False,
-                    "id": "switch_mouse",
-                    "active_mouse": old_key,
-                    "error": f"Disable failed: {exc}",
-                }
-
-            if res_disable.returncode != 0:
-                hint = "Cần quyền Admin" if not self._admin_checker() else "Disable-PnpDevice lỗi"
-                detail = (getattr(res_disable, "stderr", "") or getattr(res_disable, "stdout", "") or "").strip()
+            if res.returncode != 0:
+                if not self._admin_checker():
+                    hint = "Cần quyền Admin"
+                elif res.returncode == 10:
+                    hint = "Enable-PnpDevice lỗi"
+                elif res.returncode == 11:
+                    hint = "Disable-PnpDevice lỗi"
+                else:
+                    hint = "PowerShell đổi chuột lỗi"
+                detail = (getattr(res, "stderr", "") or getattr(res, "stdout", "") or "").strip()
                 err = hint if not detail else f"{hint}: {detail[:80]}"
                 return False, 500, {
                     "ok": False,
